@@ -30,6 +30,21 @@ public enum RuleCatalog {
             group: .system, risk: .caution, locators: [.children(".Trash")],
             alwaysDeletePermanently: true
         ),
+        CleanupRule(
+            id: "system.easLocalBuilds", title: "EAS Local Builds",
+            detail: "Copies of your project that eas build --local leaves in the temporary folder when a build is interrupted.",
+            group: .system, risk: .safe, locators: [.temporaryItems(.easLocalBuilds)]
+        ),
+        CleanupRule(
+            id: "system.temporaryToolCaches", title: "Temporary Tool Caches",
+            detail: "Node compile cache, Metro and Jest caches in the temporary folder. Tools recreate them on the next run.",
+            group: .system, risk: .safe, locators: [.temporaryItems(.toolCaches)]
+        ),
+        CleanupRule(
+            id: "system.temporaryLeftovers", title: "Large Temporary Leftovers",
+            detail: "Folders over 1 GB in the temporary folder that no rule explains and nothing has written to in 3 days. Check what made them before removing.",
+            group: .system, risk: .caution, locators: [.temporaryItems(.largeLeftovers)]
+        ),
     ]
 
     // MARK: - Browsers & apps

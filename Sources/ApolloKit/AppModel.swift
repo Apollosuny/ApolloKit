@@ -317,7 +317,8 @@ final class AppModel {
         SafetyPolicy(
             homeDirectory: homeDirectory,
             additionalAllowedRoots: preferences.projectRoots,
-            excludedPaths: preferences.excludedPaths
+            excludedPaths: preferences.excludedPaths,
+            temporaryDirectory: FileManager.default.temporaryDirectory
         )
     }
 

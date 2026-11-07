@@ -10,7 +10,7 @@ public struct SafetyPolicy: Sendable {
 
         public var errorDescription: String? {
             switch self {
-            case .outsideAllowedRoots(let path): "Refused: \(path) is outside your home folder and scan locations."
+            case .outsideAllowedRoots(let path): "Refused: \(path) is outside your home folder, scan locations and temporary folder."
             case .protectedLocation(let path): "Refused: \(path) is a protected location."
             case .excludedByUser(let path): "Refused: \(path) is on your Never Clean list, or contains something that is."
             }
@@ -32,9 +32,10 @@ public struct SafetyPolicy: Sendable {
 
     /// - Parameter excludedPaths: the user's Never Clean list. Neither these paths, anything inside them,
     ///   nor any folder containing them can be removed.
-    public init(homeDirectory: URL, additionalAllowedRoots: [URL] = [], excludedPaths: [URL] = []) {
+    /// - Parameter temporaryDirectory: the per-user `$TMPDIR`, whose contents may be removed; never the folder itself.
+    public init(homeDirectory: URL, additionalAllowedRoots: [URL] = [], excludedPaths: [URL] = [], temporaryDirectory: URL? = nil) {
         let home = Self.canonicalPath(homeDirectory)
-        let extraRoots = additionalAllowedRoots.map(Self.canonicalPath)
+        let extraRoots = (additionalAllowedRoots + [temporaryDirectory].compactMap { $0 }).map(Self.canonicalPath)
         self.allowedRoots = [home] + extraRoots
         self.protectedPaths = Set(
             ["/", home] + extraRoots + Self.protectedHomeRelativePaths.map { home + "/" + $0 }

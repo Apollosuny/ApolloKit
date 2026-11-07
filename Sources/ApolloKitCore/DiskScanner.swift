@@ -13,6 +13,8 @@ public struct DiskScanner: Sendable {
     /// Build artifacts of projects changed within this interval are marked as active, so they are not pre-selected.
     /// `nil` still reports projects but marks none.
     public let activeProjectWindow: TimeInterval?
+    /// The per-user temporary folder (`$TMPDIR`) searched by temporary-item rules.
+    public let temporaryDirectory: URL
 
     private static let ignoredEntryNames: Set<String> = [".DS_Store", ".localized"]
 
@@ -24,8 +26,10 @@ public struct DiskScanner: Sendable {
         applicationDirectories: [URL]? = nil,
         largeFileSearch: LargeFileSearch = LargeFileSearch(),
         fileUsage: FileUsageMonitor? = nil,
-        activeProjectWindow: TimeInterval? = nil
+        activeProjectWindow: TimeInterval? = nil,
+        temporaryDirectory: URL = FileManager.default.temporaryDirectory
     ) {
+        self.temporaryDirectory = temporaryDirectory.standardizedFileURL
         self.homeDirectory = homeDirectory.standardizedFileURL
         self.catalog = catalog
         self.maximumConcurrentMeasurements = maximumConcurrentMeasurements
@@ -285,6 +289,15 @@ public struct DiskScanner: Sendable {
                             displayName: Self.libraryDisplayName(forPath: url.path, homeDirectory: homeDirectory),
                             minimumBytes: AppLeftoverFinder.minimumBytes,
                             subsumesNestedCandidates: true
+                        ))
+                    }
+                case .temporaryItems(let kind):
+                    for match in TemporaryItemFinder(temporaryDirectory: temporaryDirectory).find(kind) {
+                        result.candidates.append(ScanCandidate(
+                            url: match.url,
+                            rule: rule,
+                            displayName: match.displayName,
+                            minimumBytes: match.minimumBytes
                         ))
                     }
                 case .projectArtifact, .tool, .largeFile:

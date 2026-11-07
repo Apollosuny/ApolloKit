@@ -116,6 +116,8 @@ public enum RuleLocator: Sendable, Hashable {
     /// Files at or above the large-file threshold in the user's document folders, matched by
     /// lowercase extension. An empty set matches any file no other large-file rule claims.
     case largeFile(extensions: Set<String>)
+    /// Direct children of the per-user temporary folder (`$TMPDIR`), outside the home folder.
+    case temporaryItems(TemporaryItems)
 
     public static func dir(_ path: String) -> RuleLocator { .directory(homeRelativePath: path) }
     public static func children(_ path: String, label: String? = nil) -> RuleLocator {
@@ -131,7 +133,7 @@ public enum RuleLocator: Sendable, Hashable {
     var homeRelativePath: String? {
         switch self {
         case .directory(let path), .childrenOf(let path, _), .leftover(let path, _): path
-        case .eachChild, .toolchainVersions, .projectArtifact, .tool, .largeFile, .removedAppData: nil
+        case .eachChild, .toolchainVersions, .projectArtifact, .tool, .largeFile, .removedAppData, .temporaryItems: nil
         }
     }
 

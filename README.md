@@ -39,7 +39,7 @@ One click measures **80+ developer-aware locations** across nine categories:
 
 | Category | Examples |
 | --- | --- |
-| System | User caches, logs, Trash |
+| System | User caches, logs, Trash, interrupted EAS local builds and tool caches in the temporary folder |
 | Browsers & Apps | Browser and Electron caches, iOS backups and updates, leftovers of removed apps |
 | Xcode & Simulators | DerivedData, archives, device support, previews, unavailable simulators, simulator runtimes |
 | Package Managers | npm, pnpm, Yarn, Bun, Homebrew, Gradle, Maven, Cargo, Go, pip/uv, Composer, NuGet, CocoaPods |
