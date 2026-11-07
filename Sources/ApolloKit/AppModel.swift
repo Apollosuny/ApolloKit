@@ -128,8 +128,9 @@ final class AppModel {
     private func postLowSpaceAlert() {
         guard let available = diskSpace?.availableBytes else { return }
         let reclaimable = report.map { _ in safeBytes }
+        let activeProjects = activeProjectBytes
         let notifier = notifier
-        Task { await notifier.postLowSpace(availableBytes: available, reclaimableBytes: reclaimable) }
+        Task { await notifier.postLowSpace(availableBytes: available, reclaimableBytes: reclaimable, activeProjectBytes: activeProjects) }
     }
 
     // MARK: - Derived state
@@ -158,6 +159,11 @@ final class AppModel {
     /// What can go without a second thought: the items selected for the user after a scan.
     var safeBytes: Int64 {
         report?.items.filter { $0.risk == .safe }.reduce(0) { $0 + $1.sizeInBytes } ?? 0
+    }
+
+    /// Build output of projects changed recently: never selected for you, but often what filled the disk.
+    var activeProjectBytes: Int64 {
+        report?.items.filter(\.isInActiveProject).reduce(0) { $0 + $1.sizeInBytes } ?? 0
     }
 
     var cautionBytes: Int64 {
@@ -493,4 +499,8 @@ struct ProjectRow: Identifiable {
 extension CleanupItem {
     /// `Date?` is not `Comparable`, which `KeyPathComparator` requires for table sorting.
     var lastModifiedSortKey: Date { lastModified ?? .distantPast }
+
+    var isInActiveProject: Bool {
+        concerns.contains { if case .activeProject = $0 { true } else { false } }
+    }
 }

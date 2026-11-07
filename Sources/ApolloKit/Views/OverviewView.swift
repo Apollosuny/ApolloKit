@@ -446,6 +446,16 @@ private struct ResultsView: View {
 
     @ViewBuilder
     private var notices: some View {
+        // When the disk is nearly full, the builds of current work are usually the cause, yet they are never selected.
+        if model.isDiskSpaceLow, model.activeProjectBytes > 0 {
+            Notice(
+                kind: .warning,
+                title: "\(model.activeProjectBytes.fileSize) is build output of projects you're working on.",
+                message: "It isn't selected because those projects changed recently. Builds come back on the next run."
+            ) {
+                Button("Review Projects") { selection = .projects }
+            }
+        }
         if model.permissionIssueCount > 0 {
             Notice(
                 kind: .info,
@@ -559,8 +569,8 @@ private struct ResultRow: View {
         guard !items.isEmpty else { return nil }
         switch group {
         case .projectArtifacts:
-            let active = items.filter { $0.concerns.contains { if case .activeProject = $0 { true } else { false } } }.count
-            return active > 0 ? "\(active) active or recent" : nil
+            let active = items.filter(\.isInActiveProject).reduce(0) { $0 + $1.sizeInBytes }
+            return active > 0 ? "\(active.fileSize) in active projects" : nil
         case .apps:
             guard let leftover = items.filter({ $0.rule.id == "apps.leftovers" }).max(by: { $0.sizeInBytes < $1.sizeInBytes }) else { return nil }
             let name = leftover.displayName.components(separatedBy: " › ").last ?? leftover.displayName

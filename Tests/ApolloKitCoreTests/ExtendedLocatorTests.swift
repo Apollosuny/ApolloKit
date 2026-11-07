@@ -97,6 +97,28 @@ import Testing
         #expect(names(report) == ["api/bin", "api/obj"])
     }
 
+    @Test func xcodeDerivedDataInsideProjectsIsFound() async throws {
+        let tree = try TemporaryTree()
+        try tree.directory("Workspace/mobile/ios/App.xcworkspace")
+        try tree.file("Workspace/mobile/ios/build/Build/Intermediates.noindex/App.build/obj.o")
+        // A build folder without derived data, or without an Xcode project next to it, is left alone.
+        try tree.directory("Workspace/tool/Tool.xcodeproj")
+        try tree.file("Workspace/tool/build/notes.txt")
+        try tree.file("Workspace/web/build/Build/Products/index.html")
+
+        let report = try await scan(tree, ruleIDs: ["project.xcodeBuild"], roots: ["Workspace"])
+        #expect(names(report) == ["ios/build"])
+    }
+
+    @Test func pnpmStoreIsFoundInBothLocations() async throws {
+        let tree = try TemporaryTree()
+        try tree.file("Library/pnpm/store/v3/files/00/a")
+        try tree.file(".pnpm-store/v3/files/00/b")
+
+        let report = try await scan(tree, ruleIDs: ["pkg.pnpm"])
+        #expect(report.items.count == 2)
+    }
+
     @Test func genericCLICacheRuleLeavesSpecificCachesToTheirRules() async throws {
         let tree = try TemporaryTree()
         try tree.file(".cache/prisma/engine")

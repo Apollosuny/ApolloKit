@@ -37,7 +37,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    func postLowSpace(availableBytes: Int64, reclaimableBytes: Int64?) async {
+    func postLowSpace(availableBytes: Int64, reclaimableBytes: Int64?, activeProjectBytes: Int64 = 0) async {
         guard let center, await requestAuthorization() else { return }
         let content = UNMutableNotificationContent()
         content.title = "Only \(availableBytes.fileSize) free on your Mac"
@@ -45,6 +45,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             content.body = "ApolloKit found about \(reclaimableBytes.fileSize) of caches and build data you can clean. Click to review."
         } else {
             content.body = "Click to scan for caches and build data you can clean."
+        }
+        if activeProjectBytes > 0 {
+            content.body += " Builds of projects you're working on take another \(activeProjectBytes.fileSize)."
         }
         content.sound = .default
         // A fixed identifier replaces an older, still-visible warning instead of stacking.

@@ -46,7 +46,7 @@ One click measures **80+ developer-aware locations** across nine categories:
 | Toolchains & Models | Unused Rust, Node, Python and Ruby versions, Android SDK parts, local AI models |
 | Editors & Tooling | VS Code, JetBrains, Android Studio caches, emulators |
 | Docker | Build cache, unused images, stopped containers, unused volumes (via the Docker CLI) |
-| Project Build Artifacts | `node_modules`, `.next`, `target`, `build`, `.build`, `Pods`, `.venv`, `.terraform`, … in your project folders |
+| Project Build Artifacts | `node_modules`, `.next`, `target`, `build`, `.build`, `Pods`, `.venv`, `.terraform`, Xcode builds in `ios/build`, … in your project folders |
 | Large & Old Files | Installers, archives, videos, VM images and app builds in Downloads, Desktop, Documents and Movies |
 
 - Each item is marked **Safe** (rebuilds automatically) or **Caution** (expensive to rebuild, or may hold data you want).

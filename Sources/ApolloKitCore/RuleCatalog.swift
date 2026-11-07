@@ -210,7 +210,8 @@ public enum RuleCatalog {
         CleanupRule(
             id: "pkg.pnpm", title: "pnpm Store",
             detail: "Global content store. Projects re-link packages on the next install.",
-            group: .packageManagers, risk: .caution, locators: [.dir("Library/pnpm/store")]
+            // `~/.pnpm-store` is where pnpm before v7 kept its store; upgraded Macs often still have it.
+            group: .packageManagers, risk: .caution, locators: [.dir("Library/pnpm/store"), .dir(".pnpm-store")]
         ),
         CleanupRule(
             id: "pkg.bun", title: "Bun Cache", detail: "Bun install cache.",
@@ -423,6 +424,17 @@ public enum RuleCatalog {
             detail: "Installed pods. Restore with pod install.",
             group: .projectArtifacts, risk: .safe,
             locators: [.artifact("Pods", parent: ["Podfile"])]
+        ),
+        CleanupRule(
+            id: "project.xcodeBuild", title: "Xcode build in project",
+            detail: "Derived data that React Native, Expo and EAS builds keep next to the Xcode project. Rebuilds on the next build.",
+            group: .projectArtifacts, risk: .safe,
+            locators: [.artifact(
+                "build",
+                parent: ["*.xcodeproj", "*.xcworkspace"],
+                // Only xcodebuild's derived-data layout, so a hand-made build folder is never matched.
+                content: ["Build/Intermediates.noindex", "Build/Products", "ModuleCache.noindex", "Index.noindex"]
+            )]
         ),
         CleanupRule(
             id: "project.rustTarget", title: "Rust target",
