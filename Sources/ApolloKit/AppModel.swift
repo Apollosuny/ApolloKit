@@ -36,6 +36,7 @@ final class AppModel {
     let ports = PortsModel()
     let diskMap = DiskMapModel()
     let systemData = SystemDataModel()
+    let systemMetrics = SystemMetricsModel()
     let notifier = Notifier()
 
     /// A screen the menu bar asked the main window to show; consumed by `ContentView`.
@@ -73,6 +74,9 @@ final class AppModel {
         // Read through the closures so views that ask the tools observe changes to the list.
         diskMap.excludedPaths = { [preferences] in preferences.excludedPaths }
         uninstaller.excludedPaths = { [preferences] in preferences.excludedPaths }
+        systemMetrics.labelNeedsMetrics = { [preferences] in
+            preferences.showsMenuBarExtra && !preferences.menuBarMetrics.isEmpty
+        }
         checkLowDiskSpace()
 
         // Keeps the menu bar's free-space readout current while the app sits in the background.

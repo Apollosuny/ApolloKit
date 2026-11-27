@@ -14,6 +14,7 @@ final class Preferences {
         static let knownRuleIDs = "knownRuleIDs"
         static let showsMenuBarExtra = "showsMenuBarExtra"
         static let showsFreeSpaceInMenuBar = "showsFreeSpaceInMenuBar"
+        static let menuBarMetrics = "menuBarMetrics"
         static let largeFileMinimumBytes = "largeFileMinimumBytes"
         static let startsInMenuBar = "startsInMenuBar"
         static let warnsWhenDiskSpaceLow = "warnsWhenDiskSpaceLow"
@@ -57,6 +58,23 @@ final class Preferences {
         didSet { defaults.set(showsFreeSpaceInMenuBar, forKey: Key.showsFreeSpaceInMenuBar) }
     }
 
+    /// Readings shown next to the menu bar icon. Network is off by default because its two rates take the most room.
+    var menuBarMetrics: Set<MenuBarMetric> {
+        didSet { defaults.set(MenuBarMetric.allCases.filter(menuBarMetrics.contains).map(\.rawValue), forKey: Key.menuBarMetrics) }
+    }
+
+    func showsInMenuBar(_ metric: MenuBarMetric) -> Bool {
+        menuBarMetrics.contains(metric)
+    }
+
+    func setShowsInMenuBar(_ shows: Bool, _ metric: MenuBarMetric) {
+        if shows {
+            menuBarMetrics.insert(metric)
+        } else {
+            menuBarMetrics.remove(metric)
+        }
+    }
+
     var largeFileMinimumBytes: Int64 {
         didSet { defaults.set(largeFileMinimumBytes, forKey: Key.largeFileMinimumBytes) }
     }
@@ -94,6 +112,9 @@ final class Preferences {
         self.defaults = defaults
         showsMenuBarExtra = Self.storedShowsMenuBarExtra(in: defaults)
         showsFreeSpaceInMenuBar = defaults.object(forKey: Key.showsFreeSpaceInMenuBar) as? Bool ?? true
+        menuBarMetrics = defaults.stringArray(forKey: Key.menuBarMetrics)
+            .map { Set($0.compactMap(MenuBarMetric.init(rawValue:))) }
+            ?? [.cpu, .gpu, .memory]
         startsInMenuBar = defaults.bool(forKey: Key.startsInMenuBar)
         warnsWhenDiskSpaceLow = defaults.object(forKey: Key.warnsWhenDiskSpaceLow) as? Bool ?? true
         lowDiskSpaceThresholdBytes = (defaults.object(forKey: Key.lowDiskSpaceThresholdBytes) as? NSNumber)?.int64Value

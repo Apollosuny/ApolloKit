@@ -32,6 +32,18 @@ private struct GeneralSettings: View {
                 Toggle("Show ApolloKit in the menu bar", isOn: $preferences.showsMenuBarExtra)
                 Toggle("Show free space next to the icon", isOn: $preferences.showsFreeSpaceInMenuBar)
                     .disabled(!preferences.showsMenuBarExtra)
+                LabeledContent("Show next to the icon") {
+                    HStack(spacing: 12) {
+                        ForEach(MenuBarMetric.allCases) { metric in
+                            Toggle(metric.title, isOn: Binding(
+                                get: { preferences.showsInMenuBar(metric) },
+                                set: { preferences.setShowsInMenuBar($0, metric) }
+                            ))
+                            .toggleStyle(.checkbox)
+                        }
+                    }
+                }
+                .disabled(!preferences.showsMenuBarExtra)
                 Toggle("Start in the menu bar without opening the window", isOn: $preferences.startsInMenuBar)
                     .disabled(!preferences.showsMenuBarExtra)
             } header: {

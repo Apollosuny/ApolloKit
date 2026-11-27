@@ -2,25 +2,43 @@ import ApolloKitCore
 import AppKit
 import SwiftUI
 
-/// Status item: the app glyph plus free space, or progress while a scan or cleanup runs.
+/// Status item: the app glyph plus free space or scan/cleanup progress, then the chosen system readings.
 struct MenuBarLabel: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(spacing: 4) {
-            if let symbolName {
-                Image(systemName: symbolName)
-            } else {
-                Image(nsImage: MenuBarGlyph.image)
+        let shownMetrics = MenuBarMetric.allCases.filter(model.preferences.showsInMenuBar)
+        if shownMetrics.isEmpty {
+            HStack(spacing: 4) {
+                statusIcon
+                if let statusText {
+                    Text(statusText).monospacedDigit()
+                }
             }
-            if let text {
-                Text(text).monospacedDigit()
-            }
+        } else {
+            // A status item keeps only one image and one text, so per-metric icons have to be drawn into one image.
+            Image(nsImage: MenuBarLabelRenderer.image(
+                MenuBarMetricsLabel(
+                    statusSymbol: statusSymbol,
+                    statusText: statusText,
+                    metrics: model.systemMetrics.metrics,
+                    shownMetrics: shownMetrics
+                )
+            ))
+        }
+    }
+
+    @ViewBuilder
+    private var statusIcon: some View {
+        if let statusSymbol {
+            Image(systemName: statusSymbol)
+        } else {
+            Image(nsImage: MenuBarGlyph.image)
         }
     }
 
     /// `nil` shows the app's own glyph; progress and warnings use system symbols.
-    private var symbolName: String? {
+    private var statusSymbol: String? {
         switch model.phase {
         case .scanning: "sparkle.magnifyingglass"
         case .cleaning: "sparkles"
@@ -28,7 +46,7 @@ struct MenuBarLabel: View {
         }
     }
 
-    private var text: String? {
+    private var statusText: String? {
         switch model.phase {
         case .scanning:
             return "\(Int(model.scanEstimate.fraction * 100))%"
@@ -38,6 +56,119 @@ struct MenuBarLabel: View {
             guard model.preferences.showsFreeSpaceInMenuBar, let disk = model.diskSpace else { return nil }
             return disk.availableBytes.fileSize
         }
+    }
+}
+
+/// Draws a label view as a template image, so the menu bar tints it for light, dark and highlighted states.
+@MainActor
+enum MenuBarLabelRenderer {
+    static func image(_ content: some View) -> NSImage {
+        let renderer = ImageRenderer(content: content.foregroundStyle(.black))
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+        let image = renderer.nsImage ?? MenuBarGlyph.image
+        image.isTemplate = true
+        image.accessibilityDescription = "ApolloKit"
+        return image
+    }
+}
+
+/// The app glyph and status, a hairline, then one icon-and-value pair per metric.
+private struct MenuBarMetricsLabel: View {
+    let statusSymbol: String?
+    let statusText: String?
+    let metrics: SystemMetrics
+    let shownMetrics: [MenuBarMetric]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                if let statusSymbol {
+                    Image(systemName: statusSymbol)
+                } else {
+                    Image(nsImage: MenuBarGlyph.image).renderingMode(.template)
+                }
+                if let statusText {
+                    Text(statusText)
+                }
+            }
+            Rectangle()
+                .frame(width: 1, height: 12)
+                .opacity(0.3)
+            HStack(spacing: 9) {
+                ForEach(shownMetrics) { metric in
+                    item(metric)
+                }
+            }
+        }
+        .font(.system(size: 12, weight: .medium))
+        .monospacedDigit()
+        .fixedSize()
+        .frame(height: 22)
+    }
+
+    @ViewBuilder
+    private func item(_ metric: MenuBarMetric) -> some View {
+        switch metric {
+        case .cpu:
+            percentItem(symbol: "cpu", fraction: metrics.cpuUsage)
+        case .gpu:
+            if let gpu = metrics.gpuUsage {
+                percentItem(symbol: "cube", fraction: gpu)
+            }
+        case .memory:
+            percentItem(symbol: "memorychip", fraction: metrics.memory?.fraction)
+        case .network:
+            VStack(alignment: .trailing, spacing: -1) {
+                rateLine("↑", metrics.uploadBytesPerSecond)
+                rateLine("↓", metrics.downloadBytesPerSecond)
+            }
+            .font(.system(size: 9, weight: .medium))
+        }
+    }
+
+    private func percentItem(symbol: String, fraction: Double?) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .medium))
+            fixedWidth(MetricFormat.percent(fraction), widest: "88%")
+        }
+    }
+
+    private func rateLine(_ arrow: String, _ bytesPerSecond: Double?) -> some View {
+        HStack(spacing: 2) {
+            Text(arrow)
+            fixedWidth(MetricFormat.compactRate(bytesPerSecond), widest: "999M")
+        }
+    }
+
+    /// Reserves the width of the widest value so the status item does not shift as numbers change.
+    private func fixedWidth(_ text: String, widest: String) -> some View {
+        Text(widest)
+            .hidden()
+            .overlay(alignment: .trailing) { Text(text) }
+    }
+}
+
+enum MetricFormat {
+    static func percent(_ fraction: Double?) -> String {
+        guard let fraction else { return "–" }
+        return "\(Int((fraction * 100).rounded()))%"
+    }
+
+    /// Short enough for the menu bar: "840K", "1.2M". Decimal units, as Finder and Activity Monitor use.
+    static func compactRate(_ bytesPerSecond: Double?) -> String {
+        guard let bytesPerSecond else { return "–" }
+        let units: [(Double, String)] = [(1e9, "G"), (1e6, "M"), (1e3, "K")]
+        for (scale, unit) in units where bytesPerSecond >= scale {
+            let value = bytesPerSecond / scale
+            return value < 10 ? String(format: "%.1f%@", value, unit) : "\(Int(value))\(unit)"
+        }
+        return "\(Int(bytesPerSecond))B"
+    }
+
+    static func rate(_ bytesPerSecond: Double?) -> String {
+        guard let bytesPerSecond else { return "–" }
+        return "\(Int64(bytesPerSecond).fileSize)/s"
     }
 }
 
@@ -66,6 +197,7 @@ struct MenuBarPanel: View {
             if let disk = model.diskSpace {
                 diskSection(disk)
             }
+            SystemMetricsSection(metrics: model.systemMetrics.metrics)
             Divider()
             findingsSection
             actions
@@ -82,6 +214,10 @@ struct MenuBarPanel: View {
             model.refreshDiskSpace()
             model.ports.reload()
             model.openMainWindow = { [openWindow] in openWindow(id: ApolloKitApp.mainWindowID) }
+            model.systemMetrics.setPanelVisible(true)
+        }
+        .onDisappear {
+            model.systemMetrics.setPanelVisible(false)
         }
     }
 
@@ -284,6 +420,53 @@ struct MenuBarPanel: View {
     }
 }
 
+/// CPU, GPU, memory and network readings, in the same caption-plus-bar style as the disk row.
+private struct SystemMetricsSection: View {
+    let metrics: SystemMetrics
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            meterRow("CPU", fraction: metrics.cpuUsage, detail: MetricFormat.percent(metrics.cpuUsage))
+            if let gpu = metrics.gpuUsage {
+                meterRow("GPU", fraction: gpu, detail: MetricFormat.percent(gpu))
+            }
+            if let memory = metrics.memory {
+                meterRow(
+                    "Memory",
+                    fraction: memory.fraction,
+                    detail: "\(Int64(memory.usedBytes).fileSize) of \(Int64(memory.totalBytes).fileSize)"
+                )
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text("Network").foregroundStyle(.secondary)
+                Spacer()
+                Text("↓ \(MetricFormat.rate(metrics.downloadBytesPerSecond))   ↑ \(MetricFormat.rate(metrics.uploadBytesPerSecond))")
+                    .monospacedDigit()
+            }
+            .font(.caption)
+        }
+    }
+
+    private func meterRow(_ title: String, fraction: Double?, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).foregroundStyle(.secondary)
+                Spacer()
+                Text(detail).monospacedDigit()
+            }
+            .font(.caption)
+            let permille = Int64(((fraction ?? 0) * 1000).rounded())
+            DiskUsageBar(
+                segments: [
+                    .init(id: "used", bytes: permille, color: .usedSpace),
+                    .init(id: "free", bytes: 1000 - permille, color: .clear),
+                ],
+                height: 4
+            )
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
 
 /// One port in the popover. Stop needs a second click instead of a dialog, which popovers handle poorly.
 private struct MenuBarPortRow: View {
